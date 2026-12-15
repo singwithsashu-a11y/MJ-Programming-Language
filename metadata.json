@@ -1,0 +1,6 @@
+{
+  "name": "MJ Language Workbench",
+  "description": "Real MJ v0.1.0 compiler, tree-walking interpreter, bytecode virtual machine, automated test suite, and complete Rust Cargo workspace for Android Termux.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
