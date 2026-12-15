@@ -23,7 +23,7 @@ print(a + b)`,
     description: 'Demonstrates app declaration, const, variables, functions, if/else, and range loops.',
     code: `app "MyApplication"
 
-const VERSION = "0.1.0"
+const VERSION = "0.2.0"
 
 let name = "Sameer"
 let age = 25
@@ -50,6 +50,28 @@ for i in 1..10 {
 
 let result = add(100, 200)
 print(result)`,
+  },
+  {
+    id: 'v02-typed-interp',
+    filename: 'examples/v02_features.mj',
+    title: 'v0.2.0 Types, += & Interpolation',
+    description: 'Verifies optional static type checking, compound assignment (+=, *=), and ${expr} string interpolation.',
+    code: `app "MJ v0.2.0 Demo"
+
+const RELEASE: string = "0.2.0"
+let total: int = 0
+
+fn square(n: int) -> int {
+    return n * n
+}
+
+for i in 1..=5 {
+    total += square(i)
+}
+
+print("MJ v\${RELEASE} sum of squares 1..=5 = \${total}")
+total *= 2
+print("Doubled total: \${total}")`,
   },
   {
     id: 'recursion-fib',

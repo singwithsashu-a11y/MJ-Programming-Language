@@ -6,7 +6,8 @@ import {
   Program,
   Stmt,
 } from './ast';
-import { MjDiagnostic, Token, TokenKind } from './tokens';
+import { lex } from './lexer';
+import { MjDiagnostic, Span, Token, TokenKind } from './tokens';
 
 export interface ParseResult {
   program: Program;
@@ -93,6 +94,16 @@ export class Parser {
     return { kind: 'ExprStmt', expression: expr, span: expr.span };
   }
 
+  private parseOptionalTypeAnnotation(): string | undefined {
+    if (!this.match(TokenKind.Colon)) return undefined;
+    const typeTok = this.expect(
+      TokenKind.Identifier,
+      'E1024',
+      "Expected type name after ':' (e.g. int, float, bool, string, array)"
+    );
+    return typeTok.lexeme;
+  }
+
   private parseAppDecl(): Stmt {
     const kw = this.advance();
     const nameTok = this.expect(
@@ -111,10 +122,11 @@ export class Parser {
       'E1002',
       "Expected variable name after 'let'"
     );
+    const typeAnnotation = this.parseOptionalTypeAnnotation();
     this.expect(TokenKind.Assign, 'E1003', `Expected '=' after variable '${nameTok.lexeme}'`);
     const initializer = this.parseExpression();
     this.consumeStatementEnd();
-    return { kind: 'LetDecl', name: nameTok.lexeme, initializer, span: kw.span };
+    return { kind: 'LetDecl', name: nameTok.lexeme, typeAnnotation, initializer, span: kw.span };
   }
 
   private parseConstDecl(): Stmt {
@@ -124,10 +136,11 @@ export class Parser {
       'E1004',
       "Expected constant name after 'const'"
     );
+    const typeAnnotation = this.parseOptionalTypeAnnotation();
     this.expect(TokenKind.Assign, 'E1005', `Expected '=' after constant '${nameTok.lexeme}'`);
     const initializer = this.parseExpression();
     this.consumeStatementEnd();
-    return { kind: 'ConstDecl', name: nameTok.lexeme, initializer, span: kw.span };
+    return { kind: 'ConstDecl', name: nameTok.lexeme, typeAnnotation, initializer, span: kw.span };
   }
 
   private parseFnDecl(): Stmt {
@@ -139,6 +152,7 @@ export class Parser {
     );
     this.expect(TokenKind.LParen, 'E1007', `Expected '(' after function name '${nameTok.lexeme}'`);
     const params: string[] = [];
+    const paramTypes: Array<string | undefined> = [];
     this.skipNewlines();
     if (!this.check(TokenKind.RParen)) {
       do {
@@ -149,13 +163,31 @@ export class Parser {
           'Expected parameter name in function declaration'
         );
         params.push(param.lexeme);
+        paramTypes.push(this.parseOptionalTypeAnnotation());
         this.skipNewlines();
       } while (this.match(TokenKind.Comma));
     }
     this.expect(TokenKind.RParen, 'E1009', "Expected ')' after function parameters");
+    let returnType: string | undefined;
+    if (this.match(TokenKind.Arrow)) {
+      const rt = this.expect(
+        TokenKind.Identifier,
+        'E1025',
+        "Expected return type identifier after '->'"
+      );
+      returnType = rt.lexeme;
+    }
     this.skipNewlines();
     const body = this.parseBlock();
-    return { kind: 'FnDecl', name: nameTok.lexeme, params, body, span: kw.span };
+    return {
+      kind: 'FnDecl',
+      name: nameTok.lexeme,
+      params,
+      paramTypes,
+      returnType,
+      body,
+      span: kw.span,
+    };
   }
 
   private parseReturnStmt(): Stmt {
@@ -234,15 +266,44 @@ export class Parser {
     return { kind: 'Block', statements, span: open.span };
   }
 
-  // Expressions (Precedence climbing)
   private parseExpression(): Expr {
     return this.parseAssignment();
   }
 
   private parseAssignment(): Expr {
     const expr = this.parseOr();
-    if (this.match(TokenKind.Assign)) {
-      const value = this.parseAssignment();
+
+    if (
+      this.check(TokenKind.Assign) ||
+      this.check(TokenKind.PlusEq) ||
+      this.check(TokenKind.MinusEq) ||
+      this.check(TokenKind.StarEq) ||
+      this.check(TokenKind.SlashEq)
+    ) {
+      const opTok = this.advance();
+      const rawValue = this.parseAssignment();
+
+      const compoundOp: BinaryOp | null =
+        opTok.kind === TokenKind.PlusEq
+          ? '+'
+          : opTok.kind === TokenKind.MinusEq
+            ? '-'
+            : opTok.kind === TokenKind.StarEq
+              ? '*'
+              : opTok.kind === TokenKind.SlashEq
+                ? '/'
+                : null;
+
+      const value: Expr = compoundOp
+        ? {
+            kind: 'Binary',
+            operator: compoundOp,
+            left: expr,
+            right: rawValue,
+            span: expr.span,
+          }
+        : rawValue;
+
       if (expr.kind === 'Identifier') {
         return { kind: 'Assign', name: expr.name, value, span: expr.span };
       }
@@ -258,7 +319,7 @@ export class Parser {
       throw new ParseError(
         'E1014',
         'Invalid assignment target; expected identifier or array index',
-        this.previous()
+        opTok
       );
     }
     return expr;
@@ -397,6 +458,90 @@ export class Parser {
     return expr;
   }
 
+  private expandInterpolatedString(raw: string, span: Span, tok: Token): Expr {
+    if (!raw.includes('${')) {
+      return { kind: 'StringLiteral', value: raw.replace(/\\\$/g, '$'), span };
+    }
+
+    const parts: Expr[] = [];
+    let i = 0;
+    let literalBuf = '';
+
+    while (i < raw.length) {
+      if (raw[i] === '\\' && raw[i + 1] === '$') {
+        literalBuf += '$';
+        i += 2;
+        continue;
+      }
+      if (raw[i] === '$' && raw[i + 1] === '{') {
+        if (literalBuf.length > 0) {
+          parts.push({ kind: 'StringLiteral', value: literalBuf, span });
+          literalBuf = '';
+        }
+        i += 2;
+        let depth = 1;
+        const exprStart = i;
+        while (i < raw.length && depth > 0) {
+          if (raw[i] === '{') depth++;
+          else if (raw[i] === '}') depth--;
+          if (depth > 0) i++;
+        }
+        if (depth !== 0) {
+          throw new ParseError('E1026', 'Unterminated string interpolation ${...}', tok);
+        }
+        const innerSrc = raw.slice(exprStart, i).trim();
+        i++; // consume '}'
+        if (innerSrc.length === 0) {
+          throw new ParseError('E1027', 'Empty expression inside string interpolation ${}', tok);
+        }
+        const innerLex = lex(innerSrc);
+        if (innerLex.errors.length > 0) {
+          throw new ParseError(
+            innerLex.errors[0].code,
+            `In string interpolation: ${innerLex.errors[0].message}`,
+            tok
+          );
+        }
+        const innerParse = new Parser(innerLex.tokens).parse();
+        if (innerParse.errors.length > 0 || innerParse.program.statements.length !== 1) {
+          throw new ParseError(
+            'E1028',
+            `Invalid expression '${innerSrc}' inside string interpolation`,
+            tok
+          );
+        }
+        const stmt = innerParse.program.statements[0];
+        if (stmt.kind !== 'ExprStmt') {
+          throw new ParseError(
+            'E1028',
+            'String interpolation must contain an expression',
+            tok
+          );
+        }
+        parts.push({
+          kind: 'Call',
+          callee: { kind: 'Identifier', name: 'str', span },
+          args: [stmt.expression],
+          span,
+        });
+      } else {
+        literalBuf += raw[i++];
+      }
+    }
+
+    if (literalBuf.length > 0 || parts.length === 0) {
+      parts.push({ kind: 'StringLiteral', value: literalBuf, span });
+    }
+
+    return parts.reduce((acc, next) => ({
+      kind: 'Binary',
+      operator: '+',
+      left: acc,
+      right: next,
+      span,
+    }));
+  }
+
   private parsePrimary(): Expr {
     const tok = this.peek();
 
@@ -426,7 +571,7 @@ export class Parser {
     }
 
     if (this.match(TokenKind.String)) {
-      return { kind: 'StringLiteral', value: tok.lexeme, span: tok.span };
+      return this.expandInterpolatedString(tok.lexeme, tok.span, tok);
     }
 
     if (this.match(TokenKind.True)) {

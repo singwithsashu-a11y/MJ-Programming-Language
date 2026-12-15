@@ -616,6 +616,7 @@ pub enum OpCode {
     GreaterEq,
     Jump(usize),
     JumpIfFalse(usize),
+    Loop(usize),
     Print(usize),
     Halt,
 }
@@ -690,12 +691,32 @@ fn compile_stmt(stmt: &Stmt, chunk: &mut Chunk) -> Result<(), String> {
             chunk.instructions[jmp_end] = OpCode::Jump(end_ip);
             Ok(())
         }
+        Stmt::While { condition, body, .. } => {
+            let loop_start = chunk.instructions.len();
+            compile_expr(condition, chunk)?;
+            let exit_jump = chunk.emit(OpCode::JumpIfFalse(0));
+            chunk.emit(OpCode::Pop);
+            for s in body {
+                compile_stmt(s, chunk)?;
+            }
+            chunk.emit(OpCode::Loop(loop_start));
+            let after_loop = chunk.instructions.len();
+            chunk.instructions[exit_jump] = OpCode::JumpIfFalse(after_loop);
+            chunk.emit(OpCode::Pop);
+            Ok(())
+        }
+        Stmt::Block { statements, .. } => {
+            for s in statements {
+                compile_stmt(s, chunk)?;
+            }
+            Ok(())
+        }
         Stmt::ExprStmt { expr, .. } => {
             compile_expr(expr, chunk)?;
             chunk.emit(OpCode::Pop);
             Ok(())
         }
-        other => Err(format!("Bytecode compiler Phase 1 does not yet lower {:?}", other)),
+        other => Err(format!("Bytecode compiler v0.2.0 does not yet lower {:?}", other)),
     }
 }
 
@@ -773,7 +794,7 @@ fn compile_expr(expr: &Expr, chunk: &mut Chunk) -> Result<(), String> {
                     return Ok(());
                 }
             }
-            Err("User-defined function calls in VM arrive in Phase 4 Rust crate expansion".into())
+            Err("User-defined function call frames in Rust VM arrive in v0.3.0".into())
         }
         other => Err(format!("Unsupported bytecode expression {:?}", other)),
     }
@@ -798,7 +819,7 @@ mj_bytecode = { path = "../mj_bytecode" }
     path: 'crates/mj_vm/src/lib.rs',
     crate: 'mj_vm',
     language: 'rust',
-    purpose: 'Real stack-based Virtual Machine executing mj_bytecode chunks with checked i64 math and division-by-zero traps.',
+    purpose: 'Real stack-based Virtual Machine executing mj_bytecode chunks with while loops, checked i64 math, and division-by-zero traps.',
     content: `use mj_bytecode::{Chunk, Constant, OpCode};
 use std::collections::HashMap;
 use std::fmt;
@@ -998,7 +1019,7 @@ impl VirtualMachine {
                     };
                     self.stack.push(VmValue::Bool(res));
                 }
-                OpCode::Jump(target) => ip = target,
+                OpCode::Jump(target) | OpCode::Loop(target) => ip = target,
                 OpCode::JumpIfFalse(target) => {
                     let cond = self.stack.last().ok_or("Stack underflow")?;
                     if matches!(cond, VmValue::Bool(false) | VmValue::Null | VmValue::Int(0)) {
@@ -1058,7 +1079,7 @@ use std::env;
 use std::fs;
 use std::process;
 
-const VERSION: &str = "0.1.0";
+const VERSION: &str = "0.2.0";
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -1195,7 +1216,7 @@ fn print_usage() {
     path: 'crates/mj_cli/tests/phase1_integration.rs',
     crate: 'mj_cli',
     language: 'rust',
-    purpose: 'Automated Rust integration test suite proving Phase 1 requirements: arithmetic, strings, precedence, undefined vars, division by zero, overflow, and VM execution.',
+    purpose: 'Automated Rust integration test suite proving arithmetic, strings, precedence, loops, undefined vars, division by zero, overflow, and VM execution.',
     content: `use mj_bytecode::compile;
 use mj_interpreter::Interpreter;
 use mj_lexer::Lexer;
@@ -1241,6 +1262,13 @@ fn operator_precedence() {
 }
 
 #[test]
+fn vm_executes_while_loop_correctly() {
+    let src = "let i = 1\\nlet sum = 0\\nwhile i <= 5 { sum = sum + i\\n i = i + 1 }\\nprint(sum)";
+    assert_eq!(run_interpreter(src).unwrap(), vec!["15"]);
+    assert_eq!(run_vm(src).unwrap(), vec!["15"]);
+}
+
+#[test]
 fn catches_undefined_variable() {
     let err = run_interpreter("print(unknown_var)").unwrap_err();
     assert!(err.contains("E3001"), "unexpected error: {}", err);
@@ -1264,7 +1292,7 @@ fn catches_i64_overflow() {
 fn executes_functions_if_and_for_ranges() {
     let src = r#"
 app "MyApplication"
-const VERSION = "1.0"
+const VERSION = "0.2.0"
 let name = "Sameer"
 let age = 25
 fn add(a, b) {
@@ -1304,7 +1332,7 @@ print(a + b)
     purpose: 'Language specification showcase exercising app, const, let, fn, if/else, and range loops.',
     content: `app "MyApplication"
 
-const VERSION = "0.1.0"
+const VERSION = "0.2.0"
 
 let name = "Sameer"
 let age = 25
@@ -1332,53 +1360,20 @@ print(result)
 `,
   },
   {
-    path: 'README.md',
-    crate: 'workspace',
-    language: 'markdown',
-    purpose: 'Project documentation, architecture overview, and Android Termux build instructions.',
-    content: `# MJ Programming Language (v0.1.0)
+    path: 'examples/while_sum.mj',
+    crate: 'examples',
+    language: 'mj',
+    purpose: 'v0.2.0 loop benchmark verified in both Rust Interpreter and Rust Bytecode VM.',
+    content: `let i = 1
+let sum = 0
 
-Built from Zero. Designed for the Future.
+while i <= 10 {
+    sum = sum + i
+    i = i + 1
+}
 
-## Architecture
-
-- \`crates/mj_lexer\` — Character-by-character scanner with line/column spans.
-- \`crates/mj_ast\` — Typed Abstract Syntax Tree definitions.
-- \`crates/mj_parser\` — Recursive-descent parser with full operator precedence.
-- \`crates/mj_interpreter\` — Tree-walking interpreter with checked i64 arithmetic.
-- \`crates/mj_bytecode\` — Bytecode instruction set, constant pool, compiler, and disassembler.
-- \`crates/mj_vm\` — Stack-based Virtual Machine executing compiled bytecode chunks.
-- \`crates/mj_cli\` — CLI binary (\`mj run\`, \`mj build\`, \`mj check\`, \`mj tokens\`, \`mj ast\`, \`mj --version\`).
-
-## Quick Start (Android Termux / Linux / macOS)
-
-\`\`\`bash
-cargo test
-cargo run -p mj_cli -- run examples/hello_sum.mj
-cargo run -p mj_cli -- build examples/hello_sum.mj
-\`\`\`
-`,
-  },
-  {
-    path: 'CHANGELOG.md',
-    crate: 'workspace',
-    language: 'markdown',
-    purpose: 'Version history tracking implemented milestones.',
-    content: `# Changelog
-
-## 0.1.0 — Phase 1 & Phase 2 Core + Initial Bytecode VM
-
-### Implemented
-- Modular 7-crate Rust Cargo workspace with zero external crate dependencies.
-- MJ Lexer (\`mj_lexer\`) with spans, comments, numbers, ranges (\`..\`, \`..=\`), strings, and escape sequences.
-- MJ Parser (\`mj_parser\`) and AST (\`mj_ast\`) with full arithmetic/logical precedence.
-- Tree-walking Interpreter (\`mj_interpreter\`) with lexical scopes, \`const\` immutability, checked \`i64\` overflow detection, division-by-zero traps, functions, \`if/else\`, \`while\`, and \`for\` ranges.
-- Bytecode Compiler (\`mj_bytecode\`) and Stack Virtual Machine (\`mj_vm\`).
-- CLI (\`mj_cli\`) and automated integration tests.
-
-### Planned
-- Phase 3: Static type checker, structs, enums, traits, and module imports.
-- Phase 4+: Full closures and function call frames in Rust VM crate, package manager (MJPM), standard library modules, and LLVM native backend.
+print("Sum 1..=10:")
+print(sum)
 `,
   },
 ];

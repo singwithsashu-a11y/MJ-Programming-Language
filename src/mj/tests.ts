@@ -330,6 +330,48 @@ print(add(100, 200))`,
 print(fib(10))`,
     run: (src) => assertParity(src, ['55']),
   },
+  {
+    id: 'v02-interpolation',
+    name: 'v0.2.0 string interpolation with expressions in Interpreter & VM',
+    category: 'Bytecode & VM',
+    source: 'let name = "MJ"\nlet a = 10\nlet b = 20\nprint("Hello ${name}: ${a + b}")',
+    run: (src) => assertParity(src, ['Hello MJ: 30']),
+  },
+  {
+    id: 'v02-compound-assign',
+    name: 'v0.2.0 compound assignment (+=, -=, *=, /=) in Interpreter & VM',
+    category: 'Bytecode & VM',
+    source: 'let x = 10\nx += 5\nx *= 2\nx -= 6\nx /= 4\nprint(x)',
+    run: (src) => assertParity(src, ['6']),
+  },
+  {
+    id: 'v02-typed-fn-ok',
+    name: 'v0.2.0 static type annotations pass semantic check and execute',
+    category: 'Interpreter',
+    source: 'const VER: string = "0.2.0"\nfn mul(a: int, b: int) -> int { return a * b }\nlet out: int = mul(6, 7)\nprint("${VER}:${out}")',
+    run: (src) => assertParity(src, ['0.2.0:42']),
+  },
+  {
+    id: 'v02-err-type-annotation',
+    name: 'v0.2.0 rejects mismatched let type annotation (E2007)',
+    category: 'Errors',
+    source: 'let count: int = "not a number"',
+    run: (src) => assertErrorCode(src, 'E2007'),
+  },
+  {
+    id: 'v02-err-return-type',
+    name: 'v0.2.0 rejects mismatched function return type (E2007)',
+    category: 'Errors',
+    source: 'fn bad() -> int { return "oops" }',
+    run: (src) => assertErrorCode(src, 'E2007'),
+  },
+  {
+    id: 'v02-err-unknown-type',
+    name: 'v0.2.0 rejects unknown type annotation identifier (E2008)',
+    category: 'Errors',
+    source: 'let x: banana = 1',
+    run: (src) => assertErrorCode(src, 'E2008'),
+  },
 ];
 
 export function runAllTests(): TestCaseResult[] {

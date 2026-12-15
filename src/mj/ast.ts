@@ -45,6 +45,7 @@ export interface AppDeclStmt {
 export interface LetDeclStmt {
   kind: 'LetDecl';
   name: string;
+  typeAnnotation?: string;
   initializer: Expr;
   span: Span;
 }
@@ -52,6 +53,7 @@ export interface LetDeclStmt {
 export interface ConstDeclStmt {
   kind: 'ConstDecl';
   name: string;
+  typeAnnotation?: string;
   initializer: Expr;
   span: Span;
 }
@@ -60,6 +62,8 @@ export interface FnDeclStmt {
   kind: 'FnDecl';
   name: string;
   params: string[];
+  paramTypes?: Array<string | undefined>;
+  returnType?: string;
   body: BlockStmt;
   span: Span;
 }

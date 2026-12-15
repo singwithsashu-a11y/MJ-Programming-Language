@@ -1,7 +1,7 @@
 export interface RustWorkspaceFile {
   path: string;
   crate: string;
-  language: 'rust' | 'toml' | 'mj' | 'markdown';
+  language: 'rust' | 'toml' | 'mj' | 'markdown' | 'yaml' | 'text';
   purpose: string;
   content: string;
 }
@@ -11,7 +11,7 @@ export const CORE_RUST_FILES: RustWorkspaceFile[] = [
     path: 'Cargo.toml',
     crate: 'workspace',
     language: 'toml',
-    purpose: 'Root Cargo workspace manifest coordinating all 7 MJ crates with zero external dependencies for fast offline Android Termux builds.',
+    purpose: 'Root Cargo workspace manifest coordinating all 7 MJ v0.2.0 crates with zero external dependencies for fast offline Android Termux builds.',
     content: `[workspace]
 resolver = "2"
 members = [
@@ -25,10 +25,12 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-authors = ["MJ Language Team"]
-license = "MIT OR Apache-2.0"
+authors = ["MJ Language Contributors"]
+license = "MIT"
+repository = "https://github.com/YOUR_USERNAME/mj-lang"
+description = "MJ — Next-generation general-purpose programming language with hybrid interpreter and bytecode VM."
 `,
   },
   {

@@ -36,6 +36,11 @@ export enum TokenKind {
   Slash = 'Slash',
   Percent = 'Percent',
   Assign = 'Assign',
+  PlusEq = 'PlusEq',
+  MinusEq = 'MinusEq',
+  StarEq = 'StarEq',
+  SlashEq = 'SlashEq',
+  Arrow = 'Arrow',
 
   // Comparison
   EqEq = 'EqEq',

@@ -3,6 +3,7 @@ import {
   Terminal,
   FlaskConical,
   FolderGit2,
+  GitBranch,
   BookOpen,
   Menu,
   X,
@@ -17,20 +18,23 @@ import { buildTermuxBootstrapScript } from './rust-workspace';
 import { PlaygroundView } from './components/PlaygroundView';
 import { TestSuiteView } from './components/TestSuiteView';
 import { RustWorkspaceView } from './components/RustWorkspaceView';
+import { GitHubReleaseView } from './components/GitHubReleaseView';
 import { TermuxGuideView } from './components/TermuxGuideView';
 
-type NavSection = 'playground' | 'tests' | 'rust' | 'termux';
+type NavSection = 'playground' | 'tests' | 'rust' | 'github' | 'termux';
 
 const NAV_ITEMS: Array<{ id: NavSection; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'playground', label: 'Compiler Playground', icon: Terminal },
   { id: 'tests', label: 'Automated Tests', icon: FlaskConical },
   { id: 'rust', label: 'Rust Workspace', icon: FolderGit2 },
+  { id: 'github', label: 'GitHub Release', icon: GitBranch },
   { id: 'termux', label: 'Termux & Roadmap', icon: BookOpen },
 ];
 
 export default function App() {
   const [activeNav, setActiveNav] = useState<NavSection>('playground');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [repoSlug, setRepoSlug] = useState('YOUR_USERNAME/mj-lang');
 
   const [activeExampleId, setActiveExampleId] = useState<string>(MJ_EXAMPLES[0].id);
   const [code, setCode] = useState<string>(MJ_EXAMPLES[0].code);
@@ -74,7 +78,7 @@ export default function App() {
   };
 
   const handleDownloadTermux = () => {
-    const script = buildTermuxBootstrapScript();
+    const script = buildTermuxBootstrapScript(repoSlug.trim() || 'YOUR_USERNAME/mj-lang');
     const blob = new Blob([script], { type: 'text/x-shellscript' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -96,7 +100,7 @@ export default function App() {
           <span className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap">
             MJ Language
           </span>
-          <span className="ml-2 font-mono text-xs text-slate-500">v0.1.0</span>
+          <span className="ml-2 font-mono text-xs text-slate-500">v0.2.0</span>
         </div>
 
         <nav className="flex-1 p-3 space-y-1" aria-label="Workspace navigation">
@@ -131,7 +135,7 @@ export default function App() {
         <div className="p-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
           <div className="font-medium text-slate-700">Built from Zero.</div>
           <div>Hybrid Interpreter + Bytecode VM</div>
-          <div>7-Crate Rust Cargo Workspace</div>
+          <div>7-Crate Rust + Public GitHub Kit</div>
         </div>
       </aside>
 
@@ -144,7 +148,7 @@ export default function App() {
           />
           <aside className="relative z-50 w-64 max-w-[80vw] bg-slate-50 border-r border-slate-200 flex flex-col">
             <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
-              <span className="text-base font-bold text-slate-900">MJ Language v0.1.0</span>
+              <span className="text-base font-bold text-slate-900">MJ Language v0.2.0</span>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
@@ -227,14 +231,14 @@ export default function App() {
                 Run All Tests
               </button>
             )}
-            {(activeNav === 'rust' || activeNav === 'termux') && (
+            {(activeNav === 'rust' || activeNav === 'github' || activeNav === 'termux') && (
               <button
                 type="button"
                 onClick={handleDownloadTermux}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-md hover:bg-blue-700 transition-colors whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" />
-                Export Termux Script
+                Export Full Repo Script
               </button>
             )}
           </div>
@@ -262,6 +266,9 @@ export default function App() {
             />
           )}
           {activeNav === 'rust' && <RustWorkspaceView />}
+          {activeNav === 'github' && (
+            <GitHubReleaseView repoSlug={repoSlug} onRepoSlugChange={setRepoSlug} />
+          )}
           {activeNav === 'termux' && <TermuxGuideView />}
         </main>
       </div>

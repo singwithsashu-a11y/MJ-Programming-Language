@@ -116,13 +116,27 @@ export class Lexer {
         this.addToken(TokenKind.Colon, ':', this.makeSpan(startLine, startCol, startOffset));
         return;
       case '+':
-        this.addToken(TokenKind.Plus, '+', this.makeSpan(startLine, startCol, startOffset));
+        if (this.match('=')) {
+          this.addToken(TokenKind.PlusEq, '+=', this.makeSpan(startLine, startCol, startOffset));
+        } else {
+          this.addToken(TokenKind.Plus, '+', this.makeSpan(startLine, startCol, startOffset));
+        }
         return;
       case '-':
-        this.addToken(TokenKind.Minus, '-', this.makeSpan(startLine, startCol, startOffset));
+        if (this.match('>')) {
+          this.addToken(TokenKind.Arrow, '->', this.makeSpan(startLine, startCol, startOffset));
+        } else if (this.match('=')) {
+          this.addToken(TokenKind.MinusEq, '-=', this.makeSpan(startLine, startCol, startOffset));
+        } else {
+          this.addToken(TokenKind.Minus, '-', this.makeSpan(startLine, startCol, startOffset));
+        }
         return;
       case '*':
-        this.addToken(TokenKind.Star, '*', this.makeSpan(startLine, startCol, startOffset));
+        if (this.match('=')) {
+          this.addToken(TokenKind.StarEq, '*=', this.makeSpan(startLine, startCol, startOffset));
+        } else {
+          this.addToken(TokenKind.Star, '*', this.makeSpan(startLine, startCol, startOffset));
+        }
         return;
       case '%':
         this.addToken(TokenKind.Percent, '%', this.makeSpan(startLine, startCol, startOffset));
@@ -139,7 +153,11 @@ export class Lexer {
           this.skipBlockComment(startLine, startCol, startOffset);
           return;
         }
-        this.addToken(TokenKind.Slash, '/', this.makeSpan(startLine, startCol, startOffset));
+        if (this.match('=')) {
+          this.addToken(TokenKind.SlashEq, '/=', this.makeSpan(startLine, startCol, startOffset));
+        } else {
+          this.addToken(TokenKind.Slash, '/', this.makeSpan(startLine, startCol, startOffset));
+        }
         return;
 
       case '=':

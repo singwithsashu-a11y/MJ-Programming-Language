@@ -381,6 +381,7 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                         <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
                           <th className="py-2 px-3 font-medium">Symbol</th>
                           <th className="py-2 px-3 font-medium">Category</th>
+                          <th className="py-2 px-3 font-medium">Type</th>
                           <th className="py-2 px-3 font-medium">Mutability</th>
                           <th className="py-2 px-3 font-medium text-right">Scope Depth</th>
                         </tr>
@@ -392,6 +393,9 @@ export const PlaygroundView: React.FC<PlaygroundViewProps> = ({
                             <td className="py-2 px-3 text-slate-600">
                               {sym.kind}
                               {sym.arity !== undefined ? `(${sym.arity})` : ''}
+                            </td>
+                            <td className="py-2 px-3 text-blue-700">
+                              {sym.typeAnnotation ?? 'inferred'}
                             </td>
                             <td className="py-2 px-3 text-slate-600">
                               {sym.mutable ? 'mutable' : 'immutable'}

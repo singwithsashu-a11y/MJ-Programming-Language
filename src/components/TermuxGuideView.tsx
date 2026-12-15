@@ -69,17 +69,17 @@ const ROADMAP_ROWS: RoadmapRow[] = [
   },
   {
     phase: 'Phase 3',
-    capability: 'Static Type System, Structs, Enums & Modules',
-    workbenchStatus: 'Planned',
+    capability: 'Static Type Checking, Compound Ops, Interpolation & Structs',
+    workbenchStatus: 'Implemented',
     rustStatus: 'Planned',
-    notes: 'Current semantic pass verifies scopes, const immutability, arity, and loop/return contexts.',
+    notes: 'Workbench v0.2.0 checks : int/float/bool/string/array, -> return types, +=/-=/*=//=, and ${expr} interpolation; structs/modules next.',
   },
   {
     phase: 'Phase 4',
     capability: 'Bytecode Compiler & Stack Virtual Machine',
     workbenchStatus: 'Implemented',
     rustStatus: 'Experimental',
-    notes: 'Workbench VM supports full functions/loops/arrays; Rust VM crate supports expressions, globals, if/else, print.',
+    notes: 'Workbench VM supports full functions/loops/arrays; Rust v0.2.0 VM supports expressions, globals, if/else, while loops, and print.',
   },
   {
     phase: 'Phase 5',
@@ -183,12 +183,12 @@ cargo --version`}
         />
 
         <CommandBlock
-          title="Step 2: Generate the complete MJ v0.1.0 workspace"
+          title="Step 2: Generate the complete MJ v0.2.0 Rust + GitHub workspace"
           description="Download setup-mj-termux.sh from this workbench into Termux Downloads (or copy individual files from the Rust Workspace tab) and run:"
           command={`termux-setup-storage
 cp ~/storage/downloads/setup-mj-termux.sh ~/
 bash ~/setup-mj-termux.sh
-cd ~/MJ`}
+cd ~/mj-lang`}
         />
 
         <CommandBlock
